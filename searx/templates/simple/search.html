@@ -1,9 +1,10 @@
 {% from 'simple/icons.html' import icon_big %}
 <form id="search" method="{{ method }}" action="{{ url_for('search') }}" role="search">
-  <div id="search_header">
+  <div id="search_header"{% if time_range %} class="tools-open"{% endif %}>
     <a id="search_logo" href="{{ url_for('index') }}" tabindex="0" title="{{ _('Display the front page') }}">
       <span hidden>SearXNG</span>
       {% include 'simple/searxng-wordmark.min.svg' without context %}
+      <img class="search_logo_text" src="{{ url_for('static', filename='img/searxng.svg') }}" alt="" aria-hidden="true">
     </a>
     <div id="search_view">
       <div class="search_box">
@@ -17,25 +18,24 @@
     {% set categories_more = true %}
     <div class="search_toolbar">
       {% include 'simple/categories.html' %}
-      <details class="search_tools header_dropdown">
-        <summary aria-label="{{ _('Search filters') }}"><span class="search_tools_icon">{{ icon_big('settings') }}</span><span>{{ _('Search filters') }}</span></summary>
-        <div class="search_tools_menu">
-          <div class="search_filters">
-            <div class="search_filter">
-              <label for="language">{{ _('Search language') }}</label>
-              {% include 'simple/filters/languages.html' %}
-            </div>
-            <div class="search_filter">
-              <label for="time_range">{{ _('Time range') }}</label>
-              {% include 'simple/filters/time_range.html' %}
-            </div>
-            <div class="search_filter">
-              <label for="safesearch">{{ _('SafeSearch') }}</label>
-              {% include 'simple/filters/safesearch.html' %}
-            </div>
-          </div>
-        </div>
-      </details>
+      <button type="button" id="search_tools_toggle" class="search_tools_toggle hide_if_nojs" aria-controls="search_tools_row" aria-expanded="{{ 'true' if time_range else 'false' }}">
+        <span class="search_tools_icon">{{ icon_big('settings') }}</span><span>{{ _('Search filters') }}</span>
+      </button>
+    </div>
+    {#- The filters are shown below the tabs.  Without JavaScript the toggle does not work, so the row is always visible. -#}
+    <div id="search_tools_row" class="search_tools_row">
+      <div class="time_chips" role="radiogroup" aria-label="{{ _('Time range') }}">
+        {%- for value, label in [('', _('Anytime')), ('day', _('Last day')), ('week', _('Last week')), ('month', _('Last month')), ('year', _('Last year'))] -%}
+        <label class="chip">
+          <input type="radio" name="time_range" value="{{ value }}"{% if (time_range or '') == value %} checked{% endif %}>
+          <span>{{ label }}</span>
+        </label>
+        {%- endfor -%}
+      </div>
+      <div class="tools_selects">
+        {% include 'simple/filters/languages.html' %}
+        {% include 'simple/filters/safesearch.html' %}
+      </div>
     </div>
   </div>
   <input type="hidden" name="theme" value="{{ theme }}" >

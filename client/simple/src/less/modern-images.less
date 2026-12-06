@@ -363,6 +363,13 @@
   }
 }
 
+// on wide screens the gallery starts at the same edge as the logo
+@media screen and (min-width: @tablet) {
+  :root #main_results #results.only_template_images {
+    padding-inline-start: var(--modern-page-start);
+  }
+}
+
 @media screen and (width <= 60em) {
   :root #main_results #results.only_template_images {
     --row-h: clamp(8.5rem, 24vw, 12rem);

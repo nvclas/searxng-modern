@@ -90,21 +90,49 @@ for (const button of categoryButtons) {
   });
 }
 
-if (document.querySelector("div.search_filters")) {
-  const safesearchElement = document.getElementById("safesearch");
-  if (safesearchElement) {
-    listen("change", safesearchElement, () => searchForm.submit());
+// filters below the tabs (results page only): changing a filter reloads the results
+const searchHeader = document.getElementById("search_header");
+const toolsRow = document.getElementById("search_tools_row");
+if (toolsRow) {
+  for (const element of toolsRow.querySelectorAll<HTMLElement>("select, input[name='time_range']")) {
+    listen("change", element, () => searchForm.submit());
   }
+}
 
-  const timeRangeElement = document.getElementById("time_range");
-  if (timeRangeElement) {
-    listen("change", timeRangeElement, () => searchForm.submit());
-  }
+// show / hide the filter row
+const toolsToggle = document.getElementById("search_tools_toggle");
+if (toolsToggle && searchHeader) {
+  listen("click", toolsToggle, () => {
+    const open = searchHeader.classList.toggle("tools-open");
+    toolsToggle.setAttribute("aria-expanded", String(open));
+  });
+}
 
-  const languageElement = document.getElementById("language");
-  if (languageElement) {
-    listen("change", languageElement, () => searchForm.submit());
-  }
+// The tabs stick to the top of the page while scrolling. Mark that state, so
+// the CSS can add a shadow below the sticky header.
+if (isResultsPage && searchHeader) {
+  const root = document.documentElement;
+  let ticking = false;
+
+  const update = (): void => {
+    ticking = false;
+    // the first grid row (logo / search box) scrolls out of view, the rest sticks
+    const [firstRow] = getComputedStyle(searchHeader).gridTemplateRows.split(" ");
+    const hiddenHeight = Number.parseFloat(firstRow ?? "0") || 0;
+    root.classList.toggle("header-stuck", window.scrollY > hiddenHeight);
+  };
+
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(update);
+      }
+    },
+    { passive: true }
+  );
+  update();
 }
 
 // override searchForm submit event

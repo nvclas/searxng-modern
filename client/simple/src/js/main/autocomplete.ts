@@ -3,16 +3,104 @@
 import { http, listen, settings } from "../toolkit.ts";
 import { assertElement } from "../util/assertElement.ts";
 
-const fetchResults = async (qInput: HTMLInputElement, query: string): Promise<void> => {
+// -- search history (stored locally in the browser, never sent anywhere) -------
+
+const HISTORY_KEY = "sxng-history";
+const HISTORY_MAX = 8;
+
+const loadHistory = (): string[] => {
   try {
-    const res = await http("GET", `./autocompleter?q=${query}`);
+    const items: unknown = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]");
+    return Array.isArray(items) ? items.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+};
+
+const saveHistory = (items: string[]): void => {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, HISTORY_MAX)));
+  } catch {
+    // storage is not available (e.g. private mode), the history is optional
+  }
+};
+
+const rememberQuery = (query: string): void => {
+  const value = query.trim();
+  if (!value) return;
+
+  const lower = value.toLowerCase();
+  saveHistory([value, ...loadHistory().filter((item) => item.toLowerCase() !== lower)]);
+};
+
+const forgetQuery = (query: string): void => {
+  saveHistory(loadHistory().filter((item) => item !== query));
+};
+
+// -- dropdown -----------------------------------------------------------------
+
+const qInput = document.getElementById("q") as HTMLInputElement | null;
+assertElement(qInput);
+
+const autocomplete: HTMLElement | null = document.querySelector<HTMLElement>(".autocomplete");
+const autocompleteList: HTMLUListElement | null = document.querySelector<HTMLUListElement>(".autocomplete ul");
+const searchForm = document.querySelector<HTMLFormElement>("#search");
+
+const minLength = settings.autocomplete_min ?? 2;
+const useSuggestions = Boolean(settings.autocomplete);
+
+const submitQuery = (query: string): void => {
+  qInput.value = query;
+  searchForm?.submit();
+};
+
+const renderHistory = (): void => {
+  if (!(autocomplete && autocompleteList)) return;
+
+  const typed = qInput.value.trim().toLowerCase();
+  const items = loadHistory().filter((item) => item.toLowerCase() !== typed && item.toLowerCase().includes(typed));
+
+  autocompleteList.replaceChildren();
+  autocomplete.classList.add("open");
+
+  const removeLabel = document.getElementById("clear_search")?.getAttribute("aria-label") ?? "";
+  const fragment = new DocumentFragment();
+
+  for (const item of items) {
+    const li = document.createElement("li");
+    li.className = "history";
+
+    const text = document.createElement("span");
+    text.textContent = item;
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "history-remove";
+    remove.setAttribute("aria-label", `${removeLabel} ${item}`.trim());
+
+    // "mousedown" is used instead of "click", because the input loses the focus (and the list is closed) before
+    listen("mousedown", remove, (event: MouseEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      forgetQuery(item);
+      renderHistory();
+    });
+    listen("mousedown", li, () => submitQuery(item));
+
+    li.append(text, remove);
+    fragment.append(li);
+  }
+
+  autocompleteList.append(fragment);
+};
+
+const fetchResults = async (query: string): Promise<void> => {
+  try {
+    const res = await http("GET", `./autocompleter?q=${encodeURIComponent(query)}`);
 
     const results = await res.json();
 
-    const autocomplete = document.querySelector<HTMLElement>(".autocomplete");
     assertElement(autocomplete);
-
-    const autocompleteList = document.querySelector<HTMLUListElement>(".autocomplete ul");
     assertElement(autocompleteList);
 
     autocomplete.classList.add("open");
@@ -33,12 +121,7 @@ const fetchResults = async (qInput: HTMLInputElement, query: string): Promise<vo
     for (const result of results[1]) {
       const li = Object.assign(document.createElement("li"), { textContent: result });
 
-      listen("mousedown", li, () => {
-        qInput.value = result;
-
-        const form = document.querySelector<HTMLFormElement>("#search");
-        form?.submit();
-      });
+      listen("mousedown", li, () => submitQuery(result));
 
       fragment.append(li);
     }
@@ -49,28 +132,29 @@ const fetchResults = async (qInput: HTMLInputElement, query: string): Promise<vo
   }
 };
 
-const qInput = document.getElementById("q") as HTMLInputElement | null;
-assertElement(qInput);
-
 let timeoutId: number;
 
 listen("input", qInput, () => {
   clearTimeout(timeoutId);
 
   const query = qInput.value;
-  const minLength = settings.autocomplete_min ?? 2;
 
-  if (query.length < minLength) return;
+  if (!useSuggestions || query.length < minLength) {
+    renderHistory();
+    return;
+  }
 
   timeoutId = window.setTimeout(async () => {
     if (query === qInput.value) {
-      await fetchResults(qInput, query);
+      await fetchResults(query);
     }
   }, 300);
 });
 
-const autocomplete: HTMLElement | null = document.querySelector<HTMLElement>(".autocomplete");
-const autocompleteList: HTMLUListElement | null = document.querySelector<HTMLUListElement>(".autocomplete ul");
+if (searchForm) {
+  listen("submit", searchForm, () => rememberQuery(qInput.value));
+}
+
 if (autocompleteList) {
   listen("keydown", qInput, (event: KeyboardEvent) => {
     if (event.key === "Escape") {
@@ -131,6 +215,11 @@ if (autocompleteList) {
   });
 
   listen("focus", qInput, () => {
-    autocomplete?.classList.add("open");
+    // suggestions are loaded while typing, show the history until then
+    if (!useSuggestions || qInput.value.length < minLength) {
+      renderHistory();
+    } else {
+      void fetchResults(qInput.value);
+    }
   });
 }

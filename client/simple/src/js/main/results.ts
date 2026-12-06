@@ -88,6 +88,45 @@ for (const img of document.querySelectorAll<HTMLImageElement>("img.thumbnail, #u
   if (img.complete && img.naturalWidth === 0) hideBrokenThumbnail(img);
 }
 
+// the "more" menu of a result is closed by a click outside or by Escape
+document.addEventListener("click", (event: Event) => {
+  for (const details of document.querySelectorAll<HTMLDetailsElement>("details.result-meta[open]")) {
+    if (!(event.target instanceof Node && details.contains(event.target))) {
+      details.open = false;
+    }
+  }
+});
+document.addEventListener("keydown", (event: KeyboardEvent) => {
+  if (event.key !== "Escape") return;
+  for (const details of document.querySelectorAll<HTMLDetailsElement>("details.result-meta[open]")) {
+    details.open = false;
+    details.querySelector("summary")?.focus();
+  }
+});
+
+// Long descriptions of the infoboxes are clamped, a button expands them
+for (const infobox of document.querySelectorAll<HTMLElement>("#sidebar .infobox")) {
+  const description = infobox.querySelector<HTMLElement>(":scope > p");
+  if (!description) continue;
+
+  description.classList.add("is-clamped");
+  if (description.scrollHeight <= description.clientHeight + 1) {
+    description.classList.remove("is-clamped");
+    continue;
+  }
+
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "infobox-toggle";
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.setAttribute("aria-label", infobox.querySelector("h2")?.textContent?.trim() ?? "");
+  toggle.addEventListener("click", () => {
+    const expanded = description.classList.toggle("is-clamped") === false;
+    toggle.setAttribute("aria-expanded", String(expanded));
+  });
+  description.after(toggle);
+}
+
 const copyUrlButton: HTMLButtonElement | null =
   document.querySelector<HTMLButtonElement>("#search_url button#copy_url");
 copyUrlButton?.style.setProperty("display", "block");

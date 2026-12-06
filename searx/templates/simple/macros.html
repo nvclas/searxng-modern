@@ -59,7 +59,7 @@
 {%- macro result_sub_footer(result) -%}
 </div>
 <details class="result-meta">
-  <summary>{{ icon_small('ellipsis-vertical') }} {{ _('Sources and cached link') }}</summary>
+  <summary title="{{ _('Sources and cached link') }}">{{ icon_small('ellipsis-vertical') }} <span class="result-meta-label">{{ _('Sources and cached link') }}</span></summary>
   <div class="engines">
   {% for engine in result.engines %}<span>{{ engine }}</span>{% endfor %}
     {{ result_link(cache_url + result.url, _('cached'), "cache_link") }}

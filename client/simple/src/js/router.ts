@@ -41,9 +41,8 @@ ready(
     void import("./main/keyboard.ts");
     void import("./main/search.ts");
 
-    if (settings.autocomplete) {
-      void import("./main/autocomplete.ts");
-    }
+    // suggestions (if enabled) and the local search history
+    void import("./main/autocomplete.ts");
   },
   { on: [endpoint === Endpoints.index] }
 );
@@ -54,9 +53,8 @@ ready(
     void import("./main/results.ts");
     void import("./main/search.ts");
 
-    if (settings.autocomplete) {
-      void import("./main/autocomplete.ts");
-    }
+    // suggestions (if enabled) and the local search history
+    void import("./main/autocomplete.ts");
   },
   { on: [endpoint === Endpoints.results] }
 );

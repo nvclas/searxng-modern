@@ -16,6 +16,8 @@
   color-scheme: light;
 
   --modern-page-start: clamp(1rem, 7vw, 11rem);
+  --modern-logo-w: 2.5rem;
+  --modern-header-row: 4.25rem;
   --modern-surface: #fff;
   --modern-surface-subtle: #f1f3f4;
   --modern-border: #dadce0;
@@ -224,7 +226,7 @@ textarea {
     box-shadow: var(--modern-shadow);
   }
 
-  &:has(.autocomplete.open) {
+  &:has(.autocomplete.open > ul > li) {
     border-color: transparent;
     border-end-start-radius: 0;
     border-end-end-radius: 0;
@@ -298,6 +300,11 @@ textarea {
     background: transparent;
   }
 
+  // nothing to show yet (e.g. focus on an empty search box)
+  &:not(:has(> ul > li)) {
+    display: none;
+  }
+
   &.open {
     margin-top: 0;
     padding-bottom: 0.5rem;
@@ -314,7 +321,78 @@ textarea {
   }
 
   > ul > li {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
     padding: 0.5rem 1.25rem;
+
+    // icons (search, history)
+    &::before {
+      flex: none;
+      width: 1.05rem;
+      height: 1.05rem;
+      background: currentcolor;
+      content: "";
+      mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><circle cx='221' cy='221' r='157' fill='none' stroke='black' stroke-width='40'/><path d='M338 338L448 448' fill='none' stroke='black' stroke-linecap='round' stroke-width='40'/></svg>")
+        center / contain no-repeat;
+      opacity: 0.55;
+    }
+
+    &.history::before {
+      mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><circle cx='256' cy='256' r='192' fill='none' stroke='black' stroke-width='40'/><path d='M256 128v144h96' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='40'/></svg>");
+    }
+
+    &.no-item-found::before {
+      display: none;
+    }
+
+    > span {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .history-remove {
+    flex: none;
+    width: 1.7rem;
+    height: 1.7rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--modern-muted);
+    cursor: pointer;
+    opacity: 0;
+    mask: none;
+
+    &::before {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: currentcolor;
+      content: "";
+      mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><path d='M368 368L144 144M368 144L144 368' fill='none' stroke='black' stroke-linecap='round' stroke-width='48'/></svg>")
+        center / 70% no-repeat;
+    }
+
+    &:hover {
+      background: var(--modern-hover);
+      color: var(--modern-text);
+    }
+  }
+
+  > ul > li:hover .history-remove,
+  > ul > li.active .history-remove {
+    opacity: 1;
+  }
+}
+
+@media (hover: none) {
+  .autocomplete .history-remove {
+    opacity: 1;
   }
 }
 
@@ -396,16 +474,37 @@ button.category_button.selected {
   box-sizing: border-box;
 }
 
+// The first row (logo, search box) scrolls out of view, the tabs and filters
+// stick to the top of the page.  The row height is a fixed value, because it is
+// used as the (negative) sticky offset.
+body.results_endpoint #search {
+  display: contents;
+}
+
 body.results_endpoint #search_header {
-  grid-template-columns: 2.5rem minmax(0, 44rem);
-  grid-template-areas:
-    "logo search"
-    "spacer categories";
-  gap: 0.15rem 1rem;
-  padding-block: 0.75rem 0;
+  position: sticky;
+  top: calc(-1 * var(--modern-header-row));
+  z-index: 50;
+  grid-template:
+    "logo search" var(--modern-header-row)
+    "spacer categories" auto
+    "spacer tools" auto
+    / var(--modern-logo-w) minmax(0, 44rem);
+  align-items: center;
+  gap: 0 1rem;
+  padding-block: 0;
   padding-inline: var(--modern-page-start) 8rem;
   background: var(--color-header-background);
   border-bottom: 1px solid var(--color-header-border);
+
+  #search_logo,
+  #search_view {
+    align-self: center;
+  }
+
+  .search_toolbar {
+    align-self: start;
+  }
 
   // Google style tabs: text only
   .category svg {
@@ -440,8 +539,7 @@ body.results_endpoint #search_header {
   }
 }
 
-.categories_more,
-.search_tools {
+.categories_more {
   position: relative;
   z-index: 1;
   flex: 0 0 auto;
@@ -486,6 +584,138 @@ body.results_endpoint #search_header {
   }
 }
 
+// toggle of the filter row (same look as the "other" dropdown)
+.search_tools_toggle {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.6rem;
+  padding: 0.4rem 0.2rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--modern-muted);
+  cursor: pointer;
+  font-size: 0.97rem;
+  white-space: nowrap;
+
+  &::after {
+    width: 0.4rem;
+    height: 0.4rem;
+    border-inline-end: 1.5px solid currentcolor;
+    border-bottom: 1.5px solid currentcolor;
+    content: "";
+    transform: translateY(-0.1rem) rotate(45deg);
+    transition: transform 160ms ease;
+  }
+
+  &:hover {
+    color: var(--modern-text);
+  }
+
+  &[aria-expanded="true"] {
+    color: var(--modern-accent);
+
+    &::after {
+      transform: translateY(0.1rem) rotate(225deg);
+    }
+  }
+}
+
+// filter row: time range chips and selects
+.search_tools_row {
+  display: none;
+  grid-area: tools;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  // may be wider than the search box, but never wider than the screen
+  width: max-content;
+  min-width: 0;
+  max-width: calc(
+    100vw - var(--modern-page-start) - var(--modern-logo-w) - 2.5rem
+  );
+  padding: 0.1rem 0 0.7rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.tools-open .search_tools_row,
+.no-js .search_tools_row {
+  display: flex;
+}
+
+.time_chips,
+.tools_selects {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.chip {
+  position: relative;
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  span {
+    display: inline-block;
+    padding: 0.3rem 0.95rem;
+    border: 1px solid var(--modern-border);
+    border-radius: 999px;
+    color: var(--modern-snippet);
+    font-size: 0.93rem;
+    line-height: 1.5;
+    white-space: nowrap;
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease,
+      color 120ms ease;
+  }
+
+  &:hover span {
+    background: var(--modern-hover);
+  }
+
+  input:checked + span {
+    border-color: var(--modern-accent);
+    background: var(--modern-ring);
+    color: var(--modern-text);
+  }
+
+  input:focus-visible + span {
+    outline: 2px solid var(--modern-accent);
+    outline-offset: 2px;
+  }
+}
+
+.tools_selects select {
+  max-width: 14rem;
+  height: 2.1rem;
+  margin: 0;
+  font-size: 0.93rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
 .categories_more:has(input:checked) > summary,
 .categories_more:has(.category_button.selected) > summary {
   border-bottom-color: var(--modern-accent);
@@ -504,7 +734,6 @@ body.results_endpoint #search_header {
   height: 1.1rem;
 }
 
-.search_tools_menu,
 .categories_more_menu {
   position: absolute;
   z-index: 100;
@@ -519,38 +748,7 @@ body.results_endpoint #search_header {
   border-radius: 1rem;
   background: var(--modern-surface);
   box-shadow: 0 4px 16px rgb(32 33 36 / 22%);
-}
 
-.search_tools_menu {
-  min-width: 18rem;
-  max-width: calc(100vw - 2rem);
-}
-
-.search_filters {
-  display: grid;
-  gap: 0.75rem;
-  width: 100%;
-  margin: 0;
-  padding: 0.6rem;
-}
-
-.search_filter {
-  display: grid;
-  gap: 0.2rem;
-
-  label {
-    color: var(--modern-muted);
-    font-size: 0.85rem;
-  }
-
-  select {
-    width: 100%;
-    min-width: 0;
-    margin: 0;
-  }
-}
-
-.categories_more_menu {
   .category_button,
   .category_checkbox label {
     justify-content: flex-start;
@@ -578,6 +776,36 @@ body.results_endpoint #search_header {
     width: 2rem;
     height: 2rem;
     margin: 0;
+  }
+
+  // the wordmark is only shown on wide screens, otherwise the icon
+  .search_logo_text {
+    display: none;
+    width: auto;
+    height: 1.55rem;
+  }
+}
+
+html.header-stuck body.results_endpoint #search_header {
+  box-shadow: 0 2px 8px rgb(0 0 0 / 14%);
+}
+
+@media screen and (min-width: @tablet) {
+  :root {
+    --modern-logo-w: 8.5rem;
+    --modern-page-start: clamp(1rem, 3vw, 4rem);
+  }
+
+  body.results_endpoint #search_logo {
+    justify-content: flex-start;
+
+    svg {
+      display: none;
+    }
+
+    .search_logo_text {
+      display: block;
+    }
   }
 }
 
@@ -693,12 +921,12 @@ body.results_endpoint #search_header {
     / minmax(0, @results-width) minmax(16rem, @results-sidebar-width);
   gap: 0 @results-gap;
   width: min(
-    calc(100% - var(--modern-page-start) - 5.5rem),
+    calc(100% - var(--modern-page-start) - var(--modern-logo-w) - 3rem),
     calc(@results-width + @results-sidebar-width + @results-gap)
   );
   max-width: 100%;
   margin-block: 1.25rem 2rem;
-  margin-inline: calc(var(--modern-page-start) + 3.5rem) 0;
+  margin-inline: calc(var(--modern-page-start) + var(--modern-logo-w) + 1rem) 0;
 }
 
 #backToTop {
@@ -724,6 +952,7 @@ body.results_endpoint #search_header {
 // -- result items ------------------------------------------------------------
 
 .result {
+  position: relative;
   width: auto;
   margin: 0 0 1.7rem;
   padding: 0.35rem 0.75rem;
@@ -745,6 +974,8 @@ body.results_endpoint #search_header {
     align-items: center;
     min-width: 0;
     gap: 0.6rem;
+    // leave room for the "more" button (see .result-meta)
+    padding-inline-end: 2.4rem;
     color: var(--modern-text);
   }
 
@@ -812,21 +1043,28 @@ article[data-vim-selected]:not(.result-images) {
   border-inline-start-width: 0.2rem;
 }
 
+// "more" button in the top right corner of a result: sources and cached link
 .result-meta {
-  margin-top: 0.35rem;
+  position: absolute;
+  inset-block-start: 0.2rem;
+  inset-inline-end: 0.5rem;
+  z-index: 3;
+  margin: 0;
   color: var(--modern-muted);
-  font-size: 0.82rem;
+  font-size: 0.85rem;
 
   summary {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.2rem;
-    padding: 0.1rem 0.5rem 0.1rem 0.1rem;
-    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border-radius: 50%;
     cursor: pointer;
     list-style: none;
 
-    &:hover {
+    &:hover,
+    &:focus-visible {
       background: var(--modern-hover);
       color: var(--modern-text);
     }
@@ -834,24 +1072,86 @@ article[data-vim-selected]:not(.result-images) {
     &::-webkit-details-marker {
       display: none;
     }
+
+    svg {
+      width: 1.15rem;
+      height: 1.15rem;
+      // the icon is a vertical "..." in a horizontal text flow
+      transform: none;
+    }
+  }
+
+  // the label is the tooltip / accessible name of the button
+  .result-meta-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .engines {
+    position: absolute;
+    inset-block-start: calc(100% + 0.2rem);
+    inset-inline-end: 0;
     float: none;
     clear: none;
     justify-content: flex-start;
-    gap: 0.3rem;
-    margin-top: 0.4rem;
+    gap: 0.35rem;
+    width: max-content;
+    max-width: min(18rem, 80vw);
+    margin: 0;
+    padding: 0.7rem;
+    border: 1px solid var(--modern-border);
+    border-radius: 1rem;
+    background: var(--modern-surface);
+    box-shadow: 0 4px 16px rgb(32 33 36 / 22%);
 
     span,
     a {
       margin: 0;
-      padding: 0.1rem 0.6rem;
+      padding: 0.1rem 0.7rem;
       border: 1px solid var(--modern-border);
       border-radius: 999px;
-      color: var(--modern-muted);
+      color: var(--modern-snippet);
+      font-size: 0.85rem !important;
+    }
+
+    a,
+    a:visited {
+      border-color: var(--modern-accent);
+      color: var(--modern-accent);
+
+      &:hover {
+        background: var(--modern-hover);
+      }
     }
   }
+}
+
+// results with a thumbnail on the right: the button sits next to it
+.result:not(.result-videos):has(> a.thumbnail_link) > .result-meta {
+  inset-inline-end: 9.25rem;
+}
+
+@keyframes modern-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+// results fade in (not the images: a transform would break their fixed detail panel)
+#urls .result:not(.result-images) {
+  animation: modern-rise 320ms ease-out backwards;
+
+  @delays: 0, 40ms, 80ms, 120ms, 160ms, 200ms, 240ms, 280ms;
+
+  each(@delays, {
+    &:nth-child(@{index}) {
+      animation-delay: @value;
+    }
+  });
 }
 
 .result .break {
@@ -862,10 +1162,25 @@ article[data-vim-selected]:not(.result-images) {
 
 #answers {
   margin: 0 0 1.25rem;
+  padding: 1rem 1.35rem;
   border: 1px solid var(--modern-border);
   border-radius: 1rem;
   background: var(--modern-surface);
   box-shadow: var(--modern-shadow-soft);
+  font-size: 1.08rem;
+  line-height: 1.5;
+
+  .answer + .answer {
+    margin-top: 0.9rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--modern-border);
+  }
+
+  .answer-url {
+    margin: 0.4rem 0 0;
+    color: var(--modern-muted);
+    font-size: 0.85rem;
+  }
 }
 
 #corrections {
@@ -895,21 +1210,153 @@ article[data-vim-selected]:not(.result-images) {
 #sidebar {
   min-width: 0;
 
+  // knowledge card
   .infobox {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
     margin: 0 0 1rem;
     padding: 1.1rem 1.25rem;
+    overflow: hidden;
     border: 1px solid var(--modern-border);
     border-radius: 1rem;
     background: var(--modern-surface);
     box-shadow: var(--modern-shadow-soft);
 
     h2 {
-      font-size: 1.35rem;
+      margin: 0;
+      font-size: 1.45rem;
       font-weight: 400;
+      line-height: 1.25;
     }
 
-    img {
+    // picture on top of the card
+    > img {
+      order: -1;
+      float: none;
+      width: 100%;
+      max-width: none;
+      height: 11rem;
+      max-height: none;
+      margin: 0;
       border-radius: 0.75rem;
+      background: var(--modern-surface-subtle);
+      object-fit: contain;
+    }
+
+    > p {
+      margin: 0;
+      color: var(--modern-snippet);
+      font-size: 0.97rem;
+      line-height: 1.55;
+
+      &.is-clamped {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 6;
+        line-clamp: 6;
+      }
+    }
+
+    .infobox-toggle {
+      display: grid;
+      place-items: center;
+      height: 1.9rem;
+      margin: -0.2rem -1.25rem -0.3rem;
+      padding: 0;
+      border: 0;
+      border-top: 1px solid var(--modern-border);
+      background: transparent;
+      color: var(--modern-muted);
+      cursor: pointer;
+
+      &::before {
+        width: 1.1rem;
+        height: 1.1rem;
+        background: currentcolor;
+        content: "";
+        mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><path d='M112 184l144 144 144-144' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='56'/></svg>")
+          center / contain no-repeat;
+        transition: transform 200ms ease;
+      }
+
+      &:hover {
+        background: var(--modern-hover);
+        color: var(--modern-text);
+      }
+
+      &[aria-expanded="true"]::before {
+        transform: rotate(180deg);
+      }
+    }
+
+    // facts as a two column table
+    .attributes {
+      display: block;
+      margin: 0;
+
+      dl {
+        display: grid;
+        grid-template-columns: minmax(5.5rem, 36%) minmax(0, 1fr);
+        gap: 0.2rem 0.75rem;
+        margin: 0;
+        padding: 0.5rem 0;
+        border-top: 1px solid var(--modern-border);
+        font-size: 0.93rem;
+      }
+
+      dt,
+      dd {
+        display: block;
+        margin: 0;
+        padding: 0;
+      }
+
+      dt {
+        color: var(--modern-muted);
+        font-weight: 500;
+      }
+
+      dd img {
+        max-width: 100%;
+        max-height: 3.5rem;
+        margin: 0;
+      }
+    }
+
+    // links as chips
+    .urls ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      .url a {
+        display: inline-flex;
+        padding: 0.3rem 0.95rem;
+        border: 1px solid var(--modern-border);
+        border-radius: 999px;
+        font-size: 0.9rem;
+
+        &:hover {
+          background: var(--modern-hover);
+          text-decoration: none;
+        }
+      }
+    }
+
+    .relatedTopics h3 {
+      margin: 0.4rem 0 0.3rem;
+      font-size: 1rem;
+      font-weight: 500;
+    }
+
+    form {
+      display: inline-block;
+      min-width: 0;
     }
   }
 
@@ -953,6 +1400,17 @@ summary.title {
   color: var(--modern-muted);
   font-size: 0.95rem;
   font-weight: 500;
+}
+
+// the knowledge card stays visible while scrolling through the results
+@media screen and (min-width: @tablet) {
+  #infoboxes {
+    position: sticky;
+    top: 4.5rem;
+    max-height: calc(100vh - 5.5rem);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
 }
 
 // -- pagination --------------------------------------------------------------
@@ -1054,6 +1512,66 @@ summary.title {
     max-width: 100%;
     overflow-x: auto;
   }
+
+  // tabs: calmer, with a pill for the active one
+  .tabs > label,
+  .tabs > li > a {
+    border-radius: 0.75rem 0.75rem 0 0;
+    font-size: 0.85rem;
+    font-weight: 500;
+  }
+
+  .tabs > label:hover {
+    background: var(--modern-hover);
+  }
+
+  // Save / Back / Reset stay at the bottom edge of the screen
+  .preferences_actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--modern-border);
+    background: var(--color-base-background);
+
+    // "Save" is the primary action, the other two are secondary
+    input[type="submit"] {
+      order: 3;
+      padding: 0.6rem 1.8rem;
+      font-weight: 500;
+    }
+
+    .preferences_back {
+      margin: 0;
+      padding: 0.6rem 1.2rem;
+      border: 1px solid var(--modern-border);
+      border-radius: 999px;
+      background: transparent;
+
+      &:hover {
+        background: var(--modern-hover);
+      }
+
+      a,
+      a:visited {
+        color: var(--color-url-font);
+      }
+    }
+
+    .preferences_back:nth-of-type(1) {
+      order: 1;
+      margin-inline-start: auto;
+    }
+
+    .preferences_back:nth-of-type(2) {
+      order: 2;
+    }
+  }
 }
 
 // -- single column flow (tablet, phone and the image search) ------------------
@@ -1117,20 +1635,13 @@ summary.title {
     padding-inline: 1rem 7.5rem;
   }
 
-  :root #main_results #results {
+  // (with "div", to win against the centered layout of the classic tablet rules)
+  :root #main_results div#results {
     .results-flow();
 
     width: auto;
     max-width: 48rem;
     margin: 1rem 1.25rem 2rem 4.5rem;
-  }
-
-  #infoboxes .infobox {
-    overflow: hidden;
-
-    img {
-      max-width: 9rem;
-    }
   }
 
   #backToTop {
@@ -1169,13 +1680,18 @@ summary.title {
     }
   }
 
+  :root {
+    --modern-header-row: 3.75rem;
+  }
+
   body.results_endpoint #search_header {
     grid-template-columns: 2.25rem minmax(0, 1fr);
     grid-template-areas:
       "logo search"
-      "categories categories";
+      "categories categories"
+      "tools tools";
     gap: 0 0.5rem;
-    padding: 0.4rem 3.4rem 0 0.75rem;
+    padding: 0 3.4rem 0 0.75rem;
   }
 
   #search_logo svg {
@@ -1194,24 +1710,33 @@ summary.title {
   }
 
   // the filter / "other" dropdowns collapse to icons
-  .search_tools > summary > span:last-child,
+  .search_tools_toggle > span:last-child,
   .categories_more > summary > span:last-child {
     display: none;
   }
 
-  .search_tools > summary,
+  .search_tools_toggle,
   .categories_more > summary {
     min-width: 2.25rem;
     justify-content: center;
     padding-inline: 0.3rem;
   }
 
-  .search_toolbar {
-    grid-column: 1 / -1;
+  // tabs and filters use the full width of the screen
+  .search_toolbar,
+  .search_tools_row {
     margin-inline: -0.75rem -3.4rem;
     width: auto;
-    padding-inline: 0.75rem 0.5rem;
+    max-width: none;
+    padding-inline: 0.75rem 0.75rem;
+  }
+
+  .search_toolbar {
     gap: 0.25rem;
+  }
+
+  .search_tools_row {
+    padding-block-end: 0.6rem;
   }
 
   .categories_primary {
@@ -1226,7 +1751,6 @@ summary.title {
     font-size: 0.95rem;
   }
 
-  .search_tools_menu,
   .categories_more_menu {
     position: fixed;
     inset-inline: 0.75rem;
@@ -1236,7 +1760,7 @@ summary.title {
     margin-top: 0.25rem;
   }
 
-  :root #main_results #results,
+  :root #main_results div#results,
   :root #main_results #results.only_template_images {
     width: 100%;
     max-width: none;
@@ -1263,6 +1787,18 @@ summary.title {
       width: 5.5rem;
       border-radius: 0.6rem;
     }
+
+    .url_header {
+      padding-inline-end: 2rem;
+    }
+  }
+
+  .result-meta {
+    inset-inline-end: 0;
+  }
+
+  .result:not(.result-videos):has(> a.thumbnail_link) > .result-meta {
+    inset-inline-end: 6.5rem;
   }
 
   article[data-vim-selected]:not(.result-images) {
@@ -1327,6 +1863,17 @@ summary.title {
     margin: 1.5rem auto;
   }
 
+  #main_preferences .tabs > label {
+    width: auto;
+    margin: 0 0.1rem;
+    padding: 0.6rem 0.5rem;
+    font-size: 0.78rem;
+  }
+
+  #main_preferences .preferences_actions .preferences_back:nth-of-type(1) {
+    margin-inline-start: 0;
+  }
+
   #main_preferences .value {
     width: 100%;
 
@@ -1338,6 +1885,9 @@ summary.title {
 
   // full screen search mode while typing
   #search_view:focus-within {
+    position: fixed;
+    inset: 0;
+    height: auto;
     background-color: var(--modern-surface);
 
     .search_box {
@@ -1370,7 +1920,8 @@ summary.title {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "search"
-      "categories";
+      "categories"
+      "tools";
   }
 }
 
